@@ -1,0 +1,14 @@
+{
+  "name": "extrancm-plugins",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Official ExtraNCM plugin source and Pages market index",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.2"
+  }
+}
