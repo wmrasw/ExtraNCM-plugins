@@ -74,8 +74,15 @@
       lastMeta: null,
       error: null,
       streamId: null,
-      lastRender: 0
+      lastRender: 0,
+      cacheAge: null,
+      netAge: null,
+      totalAge: null,
+      maxCacheAge: 0,
+      maxNetAge: 0,
+      maxTotalAge: 0
     };
+    try { window.__spectrumOverlayStats = stats; } catch (e) {}
 
     function ensureDebug() {
       if (!debug) debug = createDebug();
@@ -99,11 +106,14 @@
       var max = 0, sum = 0;
       for (var i = 0; i < bins.length; i++) { max = Math.max(max, Number(bins[i]) || 0); sum += Number(bins[i]) || 0; }
       var age = stats.lastMeta && stats.lastMeta.at ? Math.max(0, Math.round(Date.now() - stats.lastMeta.at)) : null;
+      var cacheAge = stats.cacheAge;
+      var netAge = stats.netAge;
       var streamStatus = stats.error ? '错误' : (stats.updates ? (age != null && age > 250 ? '等待新数据' : '运行中') : '等待数据');
       var lines = [];
       lines.push('状态: ' + streamStatus);
       lines.push('stream: ' + (stats.streamId != null ? stats.streamId : '-') + '  updates: ' + stats.updates);
-      lines.push('fps: ' + stats.times.length + '  age: ' + (age == null ? '-' : age + 'ms'));
+      lines.push('fps: ' + stats.times.length + '  age: ' + (age == null ? '-' : age + 'ms') + '  cache/net: ' + (cacheAge == null ? '-' : cacheAge + '/' + netAge) + 'ms');
+      lines.push('max age: ' + stats.maxTotalAge + 'ms  max cache/net: ' + stats.maxCacheAge + '/' + stats.maxNetAge + 'ms');
       lines.push('bins: ' + (bins.length || 0) + '  max: ' + max.toFixed(2) + '  avg: ' + (bins.length ? (sum / bins.length).toFixed(2) : '-'));
       lines.push('data: ' + (shown || '-'));
       if (stats.error) lines.push('error: ' + stats.error);
@@ -184,6 +194,15 @@
       stats.lastBins = Array.prototype.slice.call(bins || [], 0, 32);
       stats.lastMeta = meta || null;
       if (meta && meta.streamId != null) stats.streamId = meta.streamId;
+      if (meta) {
+        var nowMs = Date.now();
+        stats.totalAge = meta.at ? Math.max(0, nowMs - meta.at) : null;
+        stats.cacheAge = (meta.at && meta.sentAt) ? Math.max(0, meta.sentAt - meta.at) : null;
+        stats.netAge = (meta.sentAt && meta.receivedAt) ? Math.max(0, meta.receivedAt - meta.sentAt) : null;
+        stats.maxTotalAge = Math.max(stats.maxTotalAge, stats.totalAge || 0);
+        stats.maxCacheAge = Math.max(stats.maxCacheAge, stats.cacheAge || 0);
+        stats.maxNetAge = Math.max(stats.maxNetAge, stats.netAge || 0);
+      }
       var frameMax = 0;
       var raws = new Float32Array(BARS);
       for (var i = 0; i < BARS; i++) {
