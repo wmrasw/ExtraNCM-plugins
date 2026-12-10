@@ -1,0 +1,53 @@
+{
+  "manifest_version": 2,
+  "api_version": "2.0",
+  "slug": "player-example",
+  "name": "Player Example",
+  "version": "0.1.0",
+  "author": "you",
+  "description": "An ExtraNCM plugin.",
+  "type": "extension",
+  "ncm3-compatible": true,
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  },
+  "engines": {
+    "ncm": ">=3.1.41",
+    "extrancm": ">=0.3.0",
+    "api": ">=2.0"
+  },
+  "slots": [
+    "player"
+  ],
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "启用",
+          "default": true
+        },
+        "showProgress": {
+          "type": "boolean",
+          "title": "显示进度",
+          "default": true
+        },
+        "showAlbum": {
+          "type": "boolean",
+          "title": "显示专辑名",
+          "default": true
+        },
+        "accent": {
+          "type": "string",
+          "title": "强调色",
+          "default": "#6ea8fe"
+        }
+      }
+    }
+  }
+}

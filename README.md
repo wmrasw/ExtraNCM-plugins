@@ -30,10 +30,14 @@ dist/                  CI 生成产物（不提交）
 |---|---|
 | `hello-v2` | 最小 v2 插件与 config.schema |
 | `permission-demo` | `files` 权限声明与安装确认 |
+| `theme-example` | 主题槽位 + 强调色/强度 schema 表单 |
+| `player-example` | 播放页接管 + 进度/专辑名/强调色表单 |
 | `wooden-fish` | 电子木鱼 + schema 配置 |
 | `wooden-fish-page` | config.page 自定义配置页 |
 
 示例不通过市场安装；需要时使用 `dist/examples/examples.json` 或对应 `.plugin`。
+
+theme-example / player-example 由 ExtraNCM 脚手架模板生成，用于演示最小主题与播放页接管；不是正式市场插件。
 
 ## 构建
 

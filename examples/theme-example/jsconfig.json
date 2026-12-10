@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": [
+      "DOM",
+      "ES2022"
+    ],
+    "checkJs": false,
+    "allowJs": true
+  },
+  "include": [
+    "main.js",
+    "types/**/*.d.ts"
+  ]
+}

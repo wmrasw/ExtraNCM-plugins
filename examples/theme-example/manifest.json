@@ -1,0 +1,48 @@
+{
+  "manifest_version": 2,
+  "api_version": "2.0",
+  "slug": "theme-example",
+  "name": "Theme Example",
+  "version": "0.1.0",
+  "author": "you",
+  "description": "An ExtraNCM plugin.",
+  "type": "theme",
+  "ncm3-compatible": true,
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  },
+  "engines": {
+    "ncm": ">=3.1.41",
+    "extrancm": ">=0.3.0",
+    "api": ">=2.0"
+  },
+  "slots": [
+    "theme"
+  ],
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "启用",
+          "default": true
+        },
+        "accent": {
+          "type": "string",
+          "title": "强调色",
+          "default": "#6ea8fe"
+        },
+        "intensity": {
+          "type": "number",
+          "title": "强度",
+          "default": 0.18
+        }
+      }
+    }
+  }
+}
