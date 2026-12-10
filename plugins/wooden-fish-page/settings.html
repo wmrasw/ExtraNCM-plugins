@@ -132,10 +132,18 @@
     var el = document.getElementById(id);
     el.addEventListener('change', function () { save(); });
   });
+  var readySent = false;
+  function announceReady() {
+    if (readySent) return;
+    readySent = true;
+    window.parent.postMessage({ type: 'extrancm:ready' }, '*');
+  }
   window.addEventListener('message', function (e) {
     var data = e.data || {};
     if (data.type === 'extrancm:init' && data.payload) render(data.payload.config || {});
+    announceReady();
   });
+  announceReady();
   window.parent.postMessage({ type: 'extrancm:notify', payload: { level: 'success', text: '自定义配置页已加载' } }, '*');
 })();
 </script>
