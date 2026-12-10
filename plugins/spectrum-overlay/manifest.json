@@ -1,0 +1,21 @@
+{
+  "manifest_version": 2,
+  "slug": "spectrum-overlay",
+  "name": "最上层频谱",
+  "version": "1.0.0",
+  "author": "ExtraNCM",
+  "description": "在客户端页面最上层绘制实时音频频谱。需要伴生助手；helper 不可用时自动隐藏。",
+  "type": "extension",
+  "slots": [],
+  "userVisible": true,
+  "permissions": [
+    "audio.fft"
+  ],
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  }
+}
