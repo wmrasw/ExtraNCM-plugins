@@ -8,6 +8,14 @@
 - 纯页面叠加，`z-index: 2147483647`，`pointer-events: none`；
 - 不修改客户端文件。
 
-~~~js
-const stream = await ctx.audio.openFFT({ bins: 64, fps: 30, onData });
-~~~
+## 调试浮窗
+
+默认在右上角显示频谱调试浮窗：
+
+- 状态 / streamId
+- updates / fps
+- 数据 age（从 helper 采样到页面收到）
+- 当前 bins、max、avg
+- 错误信息
+
+点 × 关闭；按 `Ctrl+Alt+Shift+S` 重新打开。

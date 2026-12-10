@@ -2,11 +2,19 @@
   'use strict';
 
   var CANVAS_ID = 'extrancm-spectrum-overlay';
+  var DEBUG_ID = 'extrancm-spectrum-debug';
+  var DEBUG_KEY = 'extrancm.spectrumOverlay.debug';
   var BARS = 56;
   var HEIGHT = 96;
   var FPS = 30;
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function readDebugPref() {
+    try { return localStorage.getItem(DEBUG_KEY) !== '0'; } catch (e) { return true; }
+  }
+  function writeDebugPref(open) {
+    try { localStorage.setItem(DEBUG_KEY, open ? '1' : '0'); } catch (e) {}
+  }
 
   function createCanvas() {
     var old = document.getElementById(CANVAS_ID);
@@ -15,30 +23,121 @@
     canvas.id = CANVAS_ID;
     canvas.setAttribute('aria-hidden', 'true');
     canvas.style.cssText = [
-      'position:fixed',
-      'left:0',
-      'right:0',
-      'bottom:0',
-      'width:100%',
-      'height:' + HEIGHT + 'px',
-      'pointer-events:none',
-      'z-index:2147483647',
-      'opacity:.96',
-      'display:block'
+      'position:fixed', 'left:0', 'right:0', 'bottom:0', 'width:100%',
+      'height:' + HEIGHT + 'px', 'pointer-events:none',
+      'z-index:2147483647', 'opacity:.96', 'display:block'
     ].join(';');
     (document.body || document.documentElement).appendChild(canvas);
     return canvas;
   }
 
+  function createDebug() {
+    var old = document.getElementById(DEBUG_ID);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var box = document.createElement('div');
+    box.id = DEBUG_ID;
+    box.style.cssText = [
+      'position:fixed', 'top:10px', 'right:10px', 'z-index:2147483647',
+      'min-width:250px', 'max-width:340px', 'box-sizing:border-box',
+      'background:rgba(12,14,20,.90)', 'color:#dfe7ff',
+      'border:1px solid rgba(140,190,255,.38)', 'border-radius:8px',
+      'box-shadow:0 8px 24px rgba(0,0,0,.32)', 'font:11px/1.5 Consolas,monospace',
+      'pointer-events:auto', 'user-select:text'
+    ].join(';');
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;color:#9fc4ff;font-weight:600;';
+    var title = document.createElement('span');
+    title.textContent = '频谱调试';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '×';
+    close.title = '关闭（Ctrl+Alt+Shift+S 重新打开）';
+    close.style.cssText = 'border:0;background:transparent;color:#dfe7ff;cursor:pointer;font:16px/1 Consolas,monospace;padding:0 2px;';
+    head.appendChild(title);
+    head.appendChild(close);
+    var body = document.createElement('pre');
+    body.style.cssText = 'margin:0;white-space:pre-wrap;word-break:break-all;font:inherit;';
+    box.appendChild(head);
+    box.appendChild(body);
+    (document.body || document.documentElement).appendChild(box);
+    return { box: box, body: body, close: close };
+  }
+
   plugin.onLoad(async function (ctx) {
+    var debugOpen = readDebugPref();
+    var debug = null;
+    var stats = {
+      startedAt: performance.now(),
+      updates: 0,
+      times: [],
+      lastBins: [],
+      lastMeta: null,
+      error: null,
+      streamId: null,
+      lastRender: 0
+    };
+
+    function ensureDebug() {
+      if (!debug) debug = createDebug();
+      if (debug && debug.close && !debug.close.__bound) {
+        debug.close.__bound = true;
+        debug.close.addEventListener('click', function () { setDebug(false); });
+      }
+      return debug;
+    }
+
+    function renderDebug(force) {
+      if (!debugOpen) return;
+      var now = performance.now();
+      if (!force && now - stats.lastRender < 200) return;
+      stats.lastRender = now;
+      var d = ensureDebug();
+      if (!d) return;
+      stats.times = stats.times.filter(function (t) { return now - t < 1000; });
+      var bins = stats.lastBins || [];
+      var shown = bins.slice(0, 12).map(function (v) { return Number(v || 0).toFixed(2); }).join(' ');
+      var max = 0, sum = 0;
+      for (var i = 0; i < bins.length; i++) { max = Math.max(max, Number(bins[i]) || 0); sum += Number(bins[i]) || 0; }
+      var age = stats.lastMeta && stats.lastMeta.at ? Math.max(0, Math.round(Date.now() - stats.lastMeta.at)) : null;
+      var streamStatus = stats.error ? '错误' : (stats.updates ? (age != null && age > 250 ? '等待新数据' : '运行中') : '等待数据');
+      var lines = [];
+      lines.push('状态: ' + streamStatus);
+      lines.push('stream: ' + (stats.streamId != null ? stats.streamId : '-') + '  updates: ' + stats.updates);
+      lines.push('fps: ' + stats.times.length + '  age: ' + (age == null ? '-' : age + 'ms'));
+      lines.push('bins: ' + (bins.length || 0) + '  max: ' + max.toFixed(2) + '  avg: ' + (bins.length ? (sum / bins.length).toFixed(2) : '-'));
+      lines.push('data: ' + (shown || '-'));
+      if (stats.error) lines.push('error: ' + stats.error);
+      d.body.textContent = lines.join('\n');
+      d.box.style.display = 'block';
+    }
+
+    function setDebug(open) {
+      debugOpen = !!open;
+      writeDebugPref(debugOpen);
+      if (debugOpen) { ensureDebug(); renderDebug(true); }
+      else if (debug) debug.box.style.display = 'none';
+    }
+
+    function onDebugHotkey(e) {
+      if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        setDebug(!debugOpen);
+      }
+    }
+
+    if (debugOpen) { ensureDebug(); renderDebug(true); }
+    document.addEventListener('keydown', onDebugHotkey, true);
+
     if (!ctx || !ctx.audio || typeof ctx.audio.openFFT !== 'function') {
-      console.warn('[spectrum-overlay] 当前框架不支持 ctx.audio，已跳过');
+      stats.error = '当前框架不支持 ctx.audio';
+      renderDebug(true);
+      console.warn('[spectrum-overlay] ' + stats.error);
       return;
     }
 
     var canvas = createCanvas();
     var g = canvas.getContext('2d');
-    if (!g) { if (canvas.parentNode) canvas.parentNode.removeChild(canvas); return; }
+    if (!g) { if (canvas.parentNode) canvas.parentNode.removeChild(canvas); stats.error = 'canvas 2d 不可用'; renderDebug(true); return; }
 
     var target = new Float32Array(BARS);
     var smooth = new Float32Array(BARS);
@@ -79,7 +178,12 @@
       }
     }
 
-    function onData(bins) {
+    function onData(bins, meta) {
+      stats.updates++;
+      stats.times.push(performance.now());
+      stats.lastBins = Array.prototype.slice.call(bins || [], 0, 32);
+      stats.lastMeta = meta || null;
+      if (meta && meta.streamId != null) stats.streamId = meta.streamId;
       var frameMax = 0;
       var raws = new Float32Array(BARS);
       for (var i = 0; i < BARS; i++) {
@@ -94,6 +198,7 @@
         target[j] = Math.pow(v, 0.62);
       }
       lastDataAt = performance.now();
+      renderDebug(false);
     }
 
     function draw(now) {
@@ -108,7 +213,7 @@
       }
       for (var i = 0; i < BARS; i++) {
         var t = target[i] || 0;
-        var speed = t > smooth[i] ? 18 : 5.5;
+        var speed = t > smooth[i] ? 30 : 6;
         smooth[i] += (t - smooth[i]) * Math.min(1, dt * speed);
         if (smooth[i] > peaks[i]) peaks[i] = smooth[i];
         else peaks[i] = Math.max(smooth[i], peaks[i] - dt * 0.38);
@@ -133,6 +238,7 @@
 
       g.fillStyle = state.lineGrad;
       g.fillRect(0, 0, size.w, 1 * dpr);
+      renderDebug(false);
 
       if (!state.stopped) state.raf = requestAnimationFrame(draw);
     }
@@ -141,20 +247,24 @@
     try {
       stream = await ctx.audio.openFFT({ bins: BARS, fps: FPS, onData: onData });
     } catch (e) {
-      console.warn('[spectrum-overlay] 打开音频频谱失败:', e && e.message ? e.message : e);
+      stats.error = e && e.message ? e.message : String(e);
+      renderDebug(true);
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
       return;
     }
 
     if (!stream || stream.available === false) {
-      console.warn('[spectrum-overlay] 伴生助手不可用，频谱已隐藏');
+      stats.error = (stream && stream.error) || '伴生助手不可用';
+      renderDebug(true);
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
       return;
     }
+    if (stream.streamId != null) stats.streamId = stream.streamId;
 
     var onResize = function () { fit(); };
     window.addEventListener('resize', onResize);
     state.raf = requestAnimationFrame(draw);
+    renderDebug(true);
 
     function cleanup() {
       if (state.stopped) return;
@@ -162,8 +272,10 @@
       if (state.raf) cancelAnimationFrame(state.raf);
       state.raf = 0;
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', onDebugHotkey, true);
       try { if (stream && stream.close) stream.close(); } catch (e) {}
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      if (debug) debug.box.style.display = 'none';
     }
 
     if (typeof ctx.onUnload === 'function') ctx.onUnload(cleanup);
