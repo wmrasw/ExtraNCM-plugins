@@ -6,6 +6,7 @@ import { zipSync } from 'fflate';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS_DIR = join(ROOT, 'plugins');
+const EXAMPLES_DIR = join(ROOT, 'examples');
 const DIST = join(ROOT, 'dist');
 const PREVIEWS = join(ROOT, 'previews');
 const SLUG_RE = /^[A-Za-z0-9._-]+$/;
@@ -62,16 +63,21 @@ function readManifest(dir) {
 }
 function sha256(buf) { return createHash('sha256').update(buf).digest('hex'); }
 
-rmSync(DIST, { recursive: true, force: true });
-mkdirSync(join(DIST, 'plugins'), { recursive: true });
-mkdirSync(join(DIST, 'previews'), { recursive: true });
-const index = [];
-const seen = new Set();
-for (const slug of readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
-  const dir = join(PLUGINS_DIR, slug);
+const CHECK_ONLY = process.argv.includes('--check');
+
+if (CHECK_ONLY) {
+  for (const baseDir of [PLUGINS_DIR, EXAMPLES_DIR]) {
+    if (!existsSync(baseDir)) continue;
+    for (const slug of readdirSync(baseDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+      readManifest(join(baseDir, slug));
+      console.log('OK check', slug);
+    }
+  }
+  process.exit(0);
+}
+
+function packageDir(dir, outDir, urlBase) {
   const m = readManifest(dir);
-  if (seen.has(m.slug)) fail('重复 slug: ' + m.slug);
-  seen.add(m.slug);
   const files = listFiles(dir);
   const packaged = {};
   for (const rel of files) {
@@ -80,7 +86,7 @@ for (const slug of readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((e) 
   }
   const zip = zipSync(packaged, { mtime: new Date('1980-01-01T00:00:00Z') });
   const fileName = m.slug + '-' + m.version + '.plugin';
-  writeFileSync(join(DIST, 'plugins', fileName), Buffer.from(zip));
+  writeFileSync(join(outDir, fileName), Buffer.from(zip));
   let preview = '';
   for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
     const p = join(PREVIEWS, m.slug + '.' + ext);
@@ -90,30 +96,62 @@ for (const slug of readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((e) 
       break;
     }
   }
-  index.push({
-    slug: m.slug,
-    name: m.name,
-    version: m.version,
-    author: m.author || 'ExtraNCM Plugins',
-    description: m.description || '',
-    type: m.type || 'extension',
-    manifest_version: Number(m.manifest_version) || 1,
-    api_version: m.api_version || (Number(m.manifest_version) === 2 ? '2.0' : '1.0'),
-    slots: Array.isArray(m.slots) ? m.slots.map(String) : [],
-    userVisible: m.userVisible !== false,
-    file: fileName,
-    'file-url': 'plugins/' + fileName,
+  return {
+    manifest: m,
+    fileName,
+    zip,
     preview,
-    repo: 'https://github.com/wmrasw/ExtraNCM-plugins/tree/master/plugins/' + m.slug,
-    sha256: sha256(zip),
-    size: zip.length,
-    requirements: Array.isArray(m.requirements) ? m.requirements.map(String) : [],
-    'ncm3-compatible': m['ncm3-compatible'] === true || Number(m.manifest_version) === 2,
-    native: false,
-    bundled: false
-  });
-  console.log('OK', fileName, zip.length, 'bytes');
+    entry: {
+      slug: m.slug,
+      name: m.name,
+      version: m.version,
+      author: m.author || 'ExtraNCM Plugins',
+      description: m.description || '',
+      type: m.type || 'extension',
+      manifest_version: Number(m.manifest_version) || 1,
+      api_version: m.api_version || (Number(m.manifest_version) === 2 ? '2.0' : '1.0'),
+      slots: Array.isArray(m.slots) ? m.slots.map(String) : [],
+      userVisible: m.userVisible !== false,
+      file: fileName,
+      'file-url': urlBase + fileName,
+      preview,
+      repo: 'https://github.com/wmrasw/ExtraNCM-plugins/tree/master/' + urlBase.replace(/^dist\//, '').replace(/\/$/, ''),
+      sha256: sha256(zip),
+      size: zip.length,
+      requirements: Array.isArray(m.requirements) ? m.requirements.map(String) : [],
+      'ncm3-compatible': m['ncm3-compatible'] === true || Number(m.manifest_version) === 2,
+      native: false,
+      bundled: false
+    }
+  };
+}
+
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(join(DIST, 'plugins'), { recursive: true });
+mkdirSync(join(DIST, 'examples'), { recursive: true });
+mkdirSync(join(DIST, 'previews'), { recursive: true });
+
+// 市场：只索引 plugins/，示例不进入市场。
+const index = [];
+const seen = new Set();
+for (const slug of readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+  const p = packageDir(join(PLUGINS_DIR, slug), join(DIST, 'plugins'), 'dist/plugins/');
+  if (seen.has(p.manifest.slug)) fail('重复 slug: ' + p.manifest.slug);
+  seen.add(p.manifest.slug);
+  index.push(Object.assign({}, p.entry, { 'file-url': 'plugins/' + p.fileName, repo: 'https://github.com/wmrasw/ExtraNCM-plugins/tree/master/plugins/' + p.manifest.slug }));
+  console.log('OK', p.fileName, p.zip.length, 'bytes');
 }
 writeFileSync(join(DIST, 'plugins.json'), JSON.stringify({ name: 'ExtraNCM Plugins', plugins: index }, null, 2) + '\n', 'utf8');
-writeFileSync(join(DIST, 'index.html'), '<!doctype html><meta charset="utf-8"><title>ExtraNCM Plugins</title><h1>ExtraNCM Plugins</h1><p>Market source: <code>plugins.json</code></p>\n', 'utf8');
-console.log('built', index.length, 'plugins ->', DIST);
+
+// 示例：只产出可手动安装的包和 examples.json，不进入 plugins.json。
+const examples = [];
+if (existsSync(EXAMPLES_DIR)) {
+  for (const slug of readdirSync(EXAMPLES_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    const p = packageDir(join(EXAMPLES_DIR, slug), join(DIST, 'examples'), 'examples/');
+    examples.push(Object.assign({}, p.entry, { 'file-url': 'examples/' + p.fileName, repo: 'https://github.com/wmrasw/ExtraNCM-plugins/tree/master/examples/' + p.manifest.slug }));
+    console.log('OK example', p.fileName, p.zip.length, 'bytes');
+  }
+}
+writeFileSync(join(DIST, 'examples', 'examples.json'), JSON.stringify({ name: 'ExtraNCM Plugin Examples', note: 'Not market entries; install manually if needed.', plugins: examples }, null, 2) + '\n', 'utf8');
+writeFileSync(join(DIST, 'index.html'), '<!doctype html><meta charset="utf-8"><title>ExtraNCM Plugins</title><h1>ExtraNCM Plugins</h1><p>Market source: <code>plugins.json</code></p><p>Examples: <code>examples/examples.json</code> (not market entries)</p>\n', 'utf8');
+console.log('built', index.length, 'market plugin(s),', examples.length, 'example(s) ->', DIST);
