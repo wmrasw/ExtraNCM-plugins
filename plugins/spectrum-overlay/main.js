@@ -2,8 +2,8 @@
   'use strict';
 
   var CANVAS_ID = 'extrancm-spectrum-overlay';
-  var BARS = 64;
-  var HEIGHT = 86;
+  var BARS = 56;
+  var HEIGHT = 96;
   var FPS = 30;
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -23,57 +23,11 @@
       'height:' + HEIGHT + 'px',
       'pointer-events:none',
       'z-index:2147483647',
-      'mix-blend-mode:screen',
-      'opacity:.92',
+      'opacity:.96',
       'display:block'
     ].join(';');
     (document.body || document.documentElement).appendChild(canvas);
     return canvas;
-  }
-
-  function fitCanvas(canvas) {
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var w = Math.max(1, Math.floor(window.innerWidth * dpr));
-    var h = Math.max(1, Math.floor(HEIGHT * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    return { dpr: dpr, w: w, h: h };
-  }
-
-  function draw(canvas, target, smooth, rafState) {
-    var ctx2d = canvas.getContext('2d');
-    if (!ctx2d) return;
-    var size = fitCanvas(canvas);
-    var w = size.w, h = size.h, dpr = size.dpr;
-    ctx2d.clearRect(0, 0, w, h);
-
-    var grad = ctx2d.createLinearGradient(0, h, 0, 0);
-    grad.addColorStop(0, 'rgba(255,255,255,0.20)');
-    grad.addColorStop(0.45, 'rgba(120,180,255,0.55)');
-    grad.addColorStop(1, 'rgba(255,120,210,0.85)');
-    ctx2d.fillStyle = grad;
-
-    var gap = 2 * dpr;
-    var barW = (w - gap * (BARS - 1)) / BARS;
-    for (var i = 0; i < BARS; i++) {
-      var v = clamp((smooth[i] || 0), 0, 1);
-      var bh = Math.max(1 * dpr, v * (h - 4 * dpr));
-      var x = i * (barW + gap);
-      var y = h - bh;
-      ctx2d.fillRect(x, y, Math.max(1, barW), bh);
-    }
-
-    // 顶边一条很淡的渐变，避免纯黑背景上突然出现一条硬边。
-    var line = ctx2d.createLinearGradient(0, 0, w, 0);
-    line.addColorStop(0, 'rgba(255,255,255,0)');
-    line.addColorStop(0.5, 'rgba(255,255,255,0.16)');
-    line.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx2d.fillStyle = line;
-    ctx2d.fillRect(0, 0, w, 1 * dpr);
-
-    if (!rafState.stopped) rafState.raf = requestAnimationFrame(function () { draw(canvas, target, smooth, rafState); });
   }
 
   plugin.onLoad(async function (ctx) {
@@ -81,20 +35,109 @@
       console.warn('[spectrum-overlay] 当前框架不支持 ctx.audio，已跳过');
       return;
     }
+
     var canvas = createCanvas();
+    var g = canvas.getContext('2d');
+    if (!g) { if (canvas.parentNode) canvas.parentNode.removeChild(canvas); return; }
+
     var target = new Float32Array(BARS);
     var smooth = new Float32Array(BARS);
-    var rafState = { raf: 0, stopped: false };
-    var stream = null;
+    var peaks = new Float32Array(BARS);
+    var peakLevel = 0.08;
+    var lastDataAt = 0;
+    var state = { raf: 0, stopped: false, last: 0, size: null, barGrad: null, lineGrad: null };
 
-    function onData(bins) {
-      for (var i = 0; i < BARS; i++) target[i] = Number(bins[i] || 0);
-      for (var j = 0; j < BARS; j++) {
-        var v = clamp(target[j], 0, 1);
-        smooth[j] = smooth[j] * 0.72 + v * 0.28;
+    function fit() {
+      var dpr = Math.min(1.75, window.devicePixelRatio || 1);
+      var w = Math.max(1, Math.floor(window.innerWidth * dpr));
+      var h = Math.max(1, Math.floor(HEIGHT * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        state.barGrad = null;
+        state.lineGrad = null;
+      }
+      state.size = { dpr: dpr, w: w, h: h };
+      return state.size;
+    }
+
+    function gradients(size) {
+      if (!state.barGrad) {
+        var barGrad = g.createLinearGradient(0, size.h, 0, 0);
+        barGrad.addColorStop(0, 'rgba(255,255,255,0.16)');
+        barGrad.addColorStop(0.35, 'rgba(140,190,255,0.58)');
+        barGrad.addColorStop(0.72, 'rgba(255,150,220,0.82)');
+        barGrad.addColorStop(1, 'rgba(255,235,255,0.95)');
+        state.barGrad = barGrad;
+      }
+      if (!state.lineGrad) {
+        var lineGrad = g.createLinearGradient(0, 0, size.w, 0);
+        lineGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        lineGrad.addColorStop(0.5, 'rgba(255,255,255,0.13)');
+        lineGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        state.lineGrad = lineGrad;
       }
     }
 
+    function onData(bins) {
+      var frameMax = 0;
+      var raws = new Float32Array(BARS);
+      for (var i = 0; i < BARS; i++) {
+        var raw = clamp(Number(bins[i] || 0), 0, 1);
+        raws[i] = raw;
+        if (raw > frameMax) frameMax = raw;
+      }
+      peakLevel = Math.max(frameMax, peakLevel * 0.992);
+      var gain = clamp(1 / Math.max(0.10, peakLevel * 0.68), 1, 5.5);
+      for (var j = 0; j < BARS; j++) {
+        var v = clamp(raws[j] * gain, 0, 1);
+        target[j] = Math.pow(v, 0.62);
+      }
+      lastDataAt = performance.now();
+    }
+
+    function draw(now) {
+      if (state.stopped) return;
+      var size = fit();
+      var dt = state.last ? Math.min(0.1, (now - state.last) / 1000) : 0.016;
+      state.last = now;
+      gradients(size);
+
+      if (lastDataAt && now - lastDataAt > 130) {
+        for (var d = 0; d < BARS; d++) target[d] *= 0.985;
+      }
+      for (var i = 0; i < BARS; i++) {
+        var t = target[i] || 0;
+        var speed = t > smooth[i] ? 18 : 5.5;
+        smooth[i] += (t - smooth[i]) * Math.min(1, dt * speed);
+        if (smooth[i] > peaks[i]) peaks[i] = smooth[i];
+        else peaks[i] = Math.max(smooth[i], peaks[i] - dt * 0.38);
+      }
+
+      g.clearRect(0, 0, size.w, size.h);
+      g.fillStyle = state.barGrad;
+      var dpr = size.dpr;
+      var gap = 2 * dpr;
+      var barW = Math.max(1.5 * dpr, (size.w - gap * (BARS - 1)) / BARS);
+      for (var b = 0; b < BARS; b++) {
+        var v = clamp(smooth[b], 0, 1);
+        var bh = Math.max(1.5 * dpr, v * (size.h - 6 * dpr));
+        var x = b * (barW + gap);
+        var y = size.h - bh;
+        g.fillRect(x, y, barW, bh);
+        if (peaks[b] > 0.06) {
+          var py = size.h - peaks[b] * (size.h - 6 * dpr);
+          g.fillRect(x, Math.max(0, py - 2 * dpr), barW, 2 * dpr);
+        }
+      }
+
+      g.fillStyle = state.lineGrad;
+      g.fillRect(0, 0, size.w, 1 * dpr);
+
+      if (!state.stopped) state.raf = requestAnimationFrame(draw);
+    }
+
+    var stream = null;
     try {
       stream = await ctx.audio.openFFT({ bins: BARS, fps: FPS, onData: onData });
     } catch (e) {
@@ -109,14 +152,15 @@
       return;
     }
 
-    var onResize = function () { fitCanvas(canvas); };
+    var onResize = function () { fit(); };
     window.addEventListener('resize', onResize);
-    draw(canvas, target, smooth, rafState);
+    state.raf = requestAnimationFrame(draw);
 
     function cleanup() {
-      if (rafState.stopped) return;
-      rafState.stopped = true;
-      if (rafState.raf) cancelAnimationFrame(rafState.raf);
+      if (state.stopped) return;
+      state.stopped = true;
+      if (state.raf) cancelAnimationFrame(state.raf);
+      state.raf = 0;
       window.removeEventListener('resize', onResize);
       try { if (stream && stream.close) stream.close(); } catch (e) {}
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
