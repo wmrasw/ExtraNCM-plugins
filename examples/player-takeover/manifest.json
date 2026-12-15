@@ -1,0 +1,59 @@
+{
+  "manifest_version": 2,
+  "api_version": "2.0",
+  "slug": "player-takeover",
+  "name": "播放页接管示例",
+  "version": "2.0.0",
+  "author": "ExtraNCM",
+  "description": "真实接管播放页：基于 ctx.pages 与最小 player-content 插槽挂载自绘播放页，自行用 DOM/CSS 处理整页布局、原生 chrome 与底栏显隐，支持进度跳转与框架返回（v2 player 槽位示例）",
+  "type": "extension",
+  "ncm3-compatible": true,
+  "slots": [
+    "player"
+  ],
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  },
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "启用播放页接管",
+          "default": true
+        },
+        "showProgress": {
+          "type": "boolean",
+          "title": "显示进度与跳转",
+          "default": true
+        },
+        "showAlbum": {
+          "type": "boolean",
+          "title": "显示专辑名",
+          "default": true
+        },
+        "hideFooter": {
+          "type": "boolean",
+          "title": "隐藏播放页底栏",
+          "description": "接管黑胶播放页时隐藏原生底栏（进度条与迷你播放条），由自绘页提供进度与播放控制；关闭后恢复原生底栏。",
+          "default": true
+        },
+        "accent": {
+          "type": "string",
+          "title": "强调色",
+          "default": "#6ea8fe"
+        }
+      }
+    }
+  },
+  "engines": {
+    "ncm": ">=3.1.41",
+    "extrancm": ">=1.0.0",
+    "api": ">=2.0"
+  }
+}

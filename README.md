@@ -65,14 +65,15 @@ dist/                  CI 生成产物（不提交）
 |---|---|
 | `hello-v2` | 最小 v2 插件与 config.schema |
 | `permission-demo` | `files` 权限声明与安装确认 |
-| `theme-example` | 主题槽位 + 强调色/强度 schema 表单 |
-| `player-example` | 播放页接管 + 进度/专辑名/强调色表单 |
+| `theme-accent` | 主题示例 2.0：浅色默认/深色可选、完整 `--color*` 桥接、`ctx.theme` 托管与 owner 信号、纯主题播放页协调（需 ExtraNCM ≥0.13.0；1.0 验证） |
+| `player-takeover` | 播放页接管 2.0：最小 `player-content` 插槽 + 自管整页布局/chrome/底栏、进度同步与回退页 takeover（需 ExtraNCM ≥1.0.0） |
+| `background-picker` | 用 `ctx.fs.pickFile` 选择本地图片作为页面背景 |
 | `wooden-fish` | 电子木鱼 + schema 配置 |
 | `wooden-fish-page` | config.page 自定义配置页 |
 
 示例不通过市场安装；需要时使用 `dist/examples/examples.json` 或对应 `.plugin`。
 
-theme-example / player-example 由 ExtraNCM 脚手架模板生成，用于演示最小主题与播放页接管；不是正式市场插件。
+`theme-accent`（2.0.0，ExtraNCM ≥0.13.0）与 `player-takeover`（2.0.0，需 ExtraNCM ≥1.0.0 的精简 `player-content` 插槽）是 ExtraNCM 1.0 的真实示例，取代早期脚手架生成的 `theme-example` / `player-example`；示例内容与主仓库 `docs/plugin/examples/` 同步，不进入市场索引。GitHub Pages 部署后可从 `https://wmrasw.github.io/ExtraNCM-plugins/examples/examples.json` 获取示例清单与下载地址。
 
 ## 构建
 

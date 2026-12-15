@@ -1,0 +1,77 @@
+{
+  "manifest_version": 2,
+  "api_version": "2.0",
+  "slug": "theme-accent",
+  "name": "Accent 主题",
+  "version": "2.0.0",
+  "author": "ExtraNCM Examples",
+  "description": "以强调色驱动的 v2 主题示例：浅色默认、可选深色；统一客户端强调色变量与主要表面/输入/列表/播放栏/浮层外观，支持热更新与完整清理。",
+  "type": "theme",
+  "slots": [
+    "theme"
+  ],
+  "injects": {
+    "Main": [
+      {
+        "file": "main.js"
+      }
+    ]
+  },
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "启用主题",
+          "description": "关闭后立即移除主题作用域与样式，客户端恢复自己的颜色。",
+          "default": true,
+          "group": "基础"
+        },
+        "accentColor": {
+          "type": "string",
+          "title": "强调色",
+          "description": "十六进制颜色（#RGB 或 #RRGGBB）；用于主按钮、选中导航、tab 下划线、播放键、心形与焦点环。会自动压暗以保证白色文字可读。",
+          "default": "#4263eb",
+          "group": "配色",
+          "format": "color"
+        },
+        "backgroundColor": {
+          "type": "string",
+          "title": "背景色",
+          "description": "页面主背景色；按亮度自动切换浅色/深色色板。默认浅色与原生右键菜单/系统控件协调；深色背景无法改变原生右键菜单。",
+          "default": "#f3f5fa",
+          "group": "配色",
+          "format": "color"
+        },
+        "buttonRadius": {
+          "type": "integer",
+          "title": "按钮圆角 (px)",
+          "description": "0–24，越界会被钳制并取整；同时派生输入框与卡片圆角。",
+          "default": 10,
+          "group": "形状与细节",
+          "minimum": 0,
+          "maximum": 24,
+          "multipleOf": 1
+        },
+        "playerStyle": {
+          "type": "string",
+          "title": "播放栏风格",
+          "enum": [
+            "surface",
+            "accent"
+          ],
+          "default": "surface",
+          "description": "surface：播放栏使用与面板一致的中性表面（推荐）；accent：播放栏叠加强调色。",
+          "group": "形状与细节"
+        }
+      }
+    }
+  },
+  "permissions": [],
+  "engines": {
+    "ncm": ">=3.1.41",
+    "extrancm": ">=0.13.0",
+    "api": ">=2.0"
+  }
+}
