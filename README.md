@@ -18,11 +18,46 @@ dist/                  CI 生成产物（不提交）
 - `examples/` 放最小示例和 API 演示，构建后可在 `dist/examples/` 手动安装，但不会出现在市场；
 - 市场索引 `plugins.json` 只包含 `plugins/`。
 
+## 提交插件
+
+欢迎社区提交 v2 插件到官方源。官方长期维护的插件只有 `spectrum-overlay`，其他插件来自社区；`examples/` 仅用于教学与验证，不进入市场。
+
+### 步骤
+
+1. Fork 本仓库并创建分支；
+2. 新建 `plugins/<slug>/`：放源码（不是 `.plugin`），并附 `README.md` 说明功能、权限、依赖、兼容客户端版本与测试方式；
+3. 可选：添加 `previews/<slug>.png`（建议 16:9）作为市场预览图；
+4. 本地验证：
+
+   ```bash
+   npm ci
+   npm run build
+   npm run check
+   ```
+
+   确认 `plugins.json` 条目、`dist/plugins/<slug>-<version>.plugin` 与预览图正确；
+5. 使用 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md) 提交 Pull Request，说明功能、权限、依赖、兼容版本与测试情况；
+6. 维护者检查 manifest、权限、槽位、清理逻辑、兼容性与包内容；
+7. 合并后 GitHub Pages workflow 自动构建并发布市场索引。
+
+### 提交前自检
+
+- [ ] 只改 `plugins/<slug>/` 与 `previews/<slug>.png`（不要改 `scripts/build.mjs`）
+- [ ] `manifest_version: 2`，`injects.Main` 存在且入口文件在包内
+- [ ] `permissions` 与实际调用一致，没有未声明的能力
+- [ ] 主题 / 播放页正确声明 `slots`，不与现有槽位冲突
+- [ ] 有 `ctx.dispose` 清理；不使用全局 `localStorage` 持久化
+- [ ] 无 native DLL、无客户端本体修改 / 降级、无 taskkill / 替换启动器
+- [ ] `npm run build` / `npm run check` 通过
+- [ ] README 说明权限用途、配置项、兼容客户端版本与测试方式
+
+完整规范：[ExtraNCM 插件打包与上架](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/publishing.md) · [v2 规范](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/spec-v2.md) · [开发指南](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/development-guide.md)。
+
 ## 当前市场插件
 
 | slug | 说明 |
 |---|---|
-| `spectrum-overlay` | 页面最上层实时音频频谱（需要伴生 helper） |
+| `spectrum-overlay` | 页面最上层实时音频频谱（需要伴生 helper）；官方唯一长期维护的自研插件 |
 
 ## 当前示例
 
