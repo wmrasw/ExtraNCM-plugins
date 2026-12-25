@@ -70,7 +70,7 @@ dist/                  CI 生成产物（不提交）
 | `background-picker` | 用 `ctx.fs.pickFile` 选择本地图片作为页面背景 |
 | `wooden-fish` | 电子木鱼 + schema 配置 |
 | `wooden-fish-page` | config.page 自定义配置页 |
-| `schema-showcase` | v2 `config.schema` 全控件示例：notice / font / required / date / file / slider / textarea / secret、dirty 三选一（v1.1.0 需 ExtraNCM ≥1.1.16） |
+| `schema-showcase` | v2 `config.schema` 全控件示例：notice / font / required / date / file / slider / textarea / secret / visibleWhen / 可折叠分组、dirty 三选一（v1.2.0 需 ExtraNCM ≥1.1.18） |
 
 示例不通过市场安装；需要时使用 `dist/examples/examples.json` 或对应 `.plugin`。
 
