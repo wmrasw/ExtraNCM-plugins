@@ -71,6 +71,7 @@ dist/                  CI 生成产物（不提交）
 | `wooden-fish` | 电子木鱼 + schema 配置 |
 | `wooden-fish-page` | config.page 自定义配置页 |
 | `schema-showcase` | v2 `config.schema` 全控件示例：notice / font / required / date / file / slider / textarea / secret / visibleWhen / 可折叠分组、dirty 三选一（v1.2.0 需 ExtraNCM ≥1.1.18） |
+| `overlay-board` | overlay 多窗口：歌词条 + 控制条；handle id 隔离、page↔host 消息、窗口拖动、onReady/onClosed（需 ExtraNCM ≥1.1.25） |
 
 示例不通过市场安装；需要时使用 `dist/examples/examples.json` 或对应 `.plugin`。
 
