@@ -56,7 +56,7 @@ npm run build:examples
 
 ## 调试
 
-插件主页面的 `window.__overlayBoard` 暴露只读/调试入口（不是公开 API）：`state`（含 `bounds:{lyric:{x,y}, controls:{x,y}}`）、`ids()`、`acks`、`closed`、`step(n)`、`togglePlayback()`、`toggleClickThrough()`、`closeAll()`。用于自动化验证页面→main 消息与状态流。
+插件主页面的 `window.__overlayBoard` 暴露只读/调试入口（不是公开 API）：`state`（含 `bounds:{lyric:{x,y}, controls:{x,y}}` 与 `errors`）、`ids()`、`acks`、`closed`、`step(n)`、`togglePlayback()`、`toggleClickThrough()`、`closeAll()`。用于自动化验证页面→main 消息与状态流。
 
 ## 验证（2026-12-28，1.1.26 发布轮）
 

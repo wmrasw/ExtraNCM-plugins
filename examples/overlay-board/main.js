@@ -16,7 +16,8 @@ plugin.onLoad(async function (ctx) {
     playing: false,
     progress: 0,
     clickThrough: true,
-    ready: []
+    ready: [],
+    errors: []
   };
   var lyric = null;
   var controls = null;
@@ -127,9 +128,12 @@ plugin.onLoad(async function (ctx) {
     d.pending = null;
     d.busy = true;
     var h = d.which === 'lyric' ? lyric : controls;
-    Promise.resolve(h.setBounds({ x: Math.round(d.x + p.dx), y: Math.round(d.y + p.dy) })).then(function (s) {
+    var target = { x: Math.round(d.x + p.dx), y: Math.round(d.y + p.dy) };
+    if (typeof d.width === 'number') target.width = d.width;
+    if (typeof d.height === 'number') target.height = d.height;
+    Promise.resolve(h.setBounds(target)).then(function (s) {
       d.busy = false;
-      if (s && typeof s.x === 'number') state.bounds[d.which] = { x: s.x, y: s.y };
+      if (s && typeof s.x === 'number') state.bounds[d.which] = { x: s.x, y: s.y, width: s.width != null ? s.width : d.width, height: s.height != null ? s.height : d.height };
       if (d.pending) flushDrag();
       else if (d.done && drag === d) drag = null;
     }).catch(function (e) { d.busy = false; if (drag === d) drag = null; log('drag: ' + (e && e.message || e)); });
@@ -137,7 +141,7 @@ plugin.onLoad(async function (ctx) {
   function onDrag(which, msg) {
     if (msg.type === 'dragStart') {
       var b = state.bounds && state.bounds[which];
-      if (b) drag = { which: which, x: b.x, y: b.y, busy: false, pending: null, done: false };
+      if (b) drag = { which: which, x: b.x, y: b.y, width: b.width, height: b.height, busy: false, pending: null, done: false };
       return true;
     }
     if (msg.type === 'drag') {
@@ -189,8 +193,8 @@ plugin.onLoad(async function (ctx) {
   }
 
   state.bounds = {
-    lyric: { x: lyric.state.x, y: lyric.state.y },
-    controls: { x: controls.state.x, y: controls.state.y }
+    lyric: { x: lyric.state.x, y: lyric.state.y, width: lyric.state.width, height: lyric.state.height },
+    controls: { x: controls.state.x, y: controls.state.y, width: controls.state.width, height: controls.state.height }
   };
   lyric.onMessage(function (msg) { onMessage('lyric', msg); });
   controls.onMessage(function (msg) { onMessage('controls', msg); });
@@ -198,8 +202,8 @@ plugin.onLoad(async function (ctx) {
   controls.onReady(function () { state.ready.push('controls'); });
   lyric.onClosed(function (r) { onClosed('lyric', r); });
   controls.onClosed(function (r) { onClosed('controls', r); });
-  lyric.onError(function (e) { log('lyric error: ' + (e && e.message || e)); });
-  controls.onError(function (e) { log('controls error: ' + (e && e.message || e)); });
+  lyric.onError(function (e) { state.errors.push(['lyric', e && e.message || String(e)]); log('lyric error: ' + (e && e.message || e)); });
+  controls.onError(function (e) { state.errors.push(['controls', e && e.message || String(e)]); log('controls error: ' + (e && e.message || e)); });
 
   try { offs.push(ctx.events.on('song-changed', function (song) { applySong(song); schedulePush(); })); } catch (e) {}
   try { offs.push(ctx.events.on('playback-state', function (st) { applyPlayback(st); schedulePush(); })); } catch (e) {}
