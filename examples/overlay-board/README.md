@@ -28,13 +28,13 @@
 
 ## 使用
 
-仓库根目录：
+在本仓库根目录：
 
 ```bash
-npm run build:examples
+npm run build
 ```
 
-得到 `build/examples/overlay-board-1.0.0.plugin`，在管理器「插件 → 安装本地插件」选择它；或把本目录直接放到：
+得到 `dist/examples/overlay-board-1.0.0.plugin`，在管理器「插件 → 安装本地插件」选择它；或把本目录直接放到：
 
 ```text
 %LOCALAPPDATA%\ExtraNCM\plugins_dev\overlay-board\
@@ -66,4 +66,4 @@ npm run build:examples
 - ExtraNCM **1.1.26**（示例 engines 最低 1.1.25） + 官方客户端 3.1.44.205670（helper WebView2）与 Open Orpheus 0.22.4（Electron）分别在真机加载。
 - 两窗口 `id` 为 `w1` / `w2`，`ready` 各自到达；页面 ack 与 `lastMessage` 验证 page→main；`step` / `toggleClickThrough` 验证 main→两页更新；关闭控制条走 page close 并联动关闭歌词条。
 - 窗口拖动：官方客户端真实鼠标拖动控制条 summary、OO CDP 指针拖动均验证 `bounds` 从 40,40 更新（详见 quality evidence）。
-- 主仓 `npm test` 299 pass；`npm run build:examples` 通过；证据见 [overlay-board-dogfood-2026-12-28.md](../../../quality/overlay-board-dogfood-2026-12-28.md)。
+- 本仓库 `npm run build` / `npm run check` 通过；真机验证证据见 overlay-board-dogfood-2026-12-28.md。

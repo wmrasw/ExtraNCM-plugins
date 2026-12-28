@@ -3,17 +3,20 @@
 
   var CANVAS_ID = 'extrancm-spectrum-overlay';
   var DEBUG_ID = 'extrancm-spectrum-debug';
-  var DEBUG_KEY = 'extrancm.spectrumOverlay.debug';
+  var DEBUG_STORAGE_KEY = 'debugOpen';
   var BARS = 56;
   var HEIGHT = 96;
   var FPS = 30;
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-  function readDebugPref() {
-    try { return localStorage.getItem(DEBUG_KEY) !== '0'; } catch (e) { return true; }
+  function readDebugPref(ctx) {
+    try {
+      var v = ctx.storage.get(DEBUG_STORAGE_KEY, true);
+      return v !== false && v !== 0 && v !== '0';
+    } catch (e) { return true; }
   }
-  function writeDebugPref(open) {
-    try { localStorage.setItem(DEBUG_KEY, open ? '1' : '0'); } catch (e) {}
+  function writeDebugPref(ctx, open) {
+    try { ctx.storage.set(DEBUG_STORAGE_KEY, !!open); } catch (e) {}
   }
 
   function createCanvas() {
@@ -64,8 +67,12 @@
   }
 
   plugin.onLoad(async function (ctx) {
-    var debugOpen = readDebugPref();
+    var debugOpen = readDebugPref(ctx);
     var debug = null;
+    var canvas = null;
+    var stream = null;
+    var onResize = null;
+    var state = { raf: 0, stopped: false, last: 0, size: null, barGrad: null, lineGrad: null };
     var stats = {
       startedAt: performance.now(),
       updates: 0,
@@ -83,6 +90,25 @@
       maxTotalAge: 0
     };
     try { window.__spectrumOverlayStats = stats; } catch (e) {}
+
+    function cleanup() {
+      if (state.stopped) return;
+      state.stopped = true;
+      if (state.raf) cancelAnimationFrame(state.raf);
+      state.raf = 0;
+      if (onResize) window.removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', onDebugHotkey, true);
+      try { if (stream && stream.close) stream.close(); } catch (e) {}
+      stream = null;
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = null;
+      if (debug && debug.box.parentNode) debug.box.parentNode.removeChild(debug.box);
+      debug = null;
+    }
+
+    // 先注册 cleanup 再挂监听 / 开始异步 openFFT：任一提前 return 或加载中途被禁用都能收尾。
+    if (ctx && typeof ctx.dispose === 'function') ctx.dispose(cleanup);
+    else if (ctx && typeof ctx.onUnload === 'function') ctx.onUnload(cleanup);
 
     function ensureDebug() {
       if (!debug) debug = createDebug();
@@ -123,7 +149,7 @@
 
     function setDebug(open) {
       debugOpen = !!open;
-      writeDebugPref(debugOpen);
+      writeDebugPref(ctx, debugOpen);
       if (debugOpen) { ensureDebug(); renderDebug(true); }
       else if (debug) debug.box.style.display = 'none';
     }
@@ -135,26 +161,30 @@
       }
     }
 
+    function failInit(message) {
+      stats.error = message;
+      renderDebug(true);
+      console.warn('[spectrum-overlay] ' + message);
+      cleanup();
+    }
+
     if (debugOpen) { ensureDebug(); renderDebug(true); }
     document.addEventListener('keydown', onDebugHotkey, true);
 
     if (!ctx || !ctx.audio || typeof ctx.audio.openFFT !== 'function') {
-      stats.error = '当前框架不支持 ctx.audio';
-      renderDebug(true);
-      console.warn('[spectrum-overlay] ' + stats.error);
+      failInit('当前框架不支持 ctx.audio');
       return;
     }
 
-    var canvas = createCanvas();
+    canvas = createCanvas();
     var g = canvas.getContext('2d');
-    if (!g) { if (canvas.parentNode) canvas.parentNode.removeChild(canvas); stats.error = 'canvas 2d 不可用'; renderDebug(true); return; }
+    if (!g) { failInit('canvas 2d 不可用'); return; }
 
     var target = new Float32Array(BARS);
     var smooth = new Float32Array(BARS);
     var peaks = new Float32Array(BARS);
     var peakLevel = 0.08;
     var lastDataAt = 0;
-    var state = { raf: 0, stopped: false, last: 0, size: null, barGrad: null, lineGrad: null };
 
     function fit() {
       var dpr = Math.min(1.75, window.devicePixelRatio || 1);
@@ -189,8 +219,13 @@
     }
 
     function onData(bins, meta) {
+      if (state.stopped) return;
       stats.updates++;
-      stats.times.push(performance.now());
+      var nowPerf = performance.now();
+      stats.times.push(nowPerf);
+      // 调试窗关闭时 renderDebug 不会执行，必须在此处按 1s 窗口裁剪，避免 times 无界增长。
+      while (stats.times.length && nowPerf - stats.times[0] > 1000) stats.times.shift();
+      if (stats.times.length > 120) stats.times.splice(0, stats.times.length - 120);
       stats.lastBins = Array.prototype.slice.call(bins || [], 0, 32);
       stats.lastMeta = meta || null;
       if (meta && meta.streamId != null) stats.streamId = meta.streamId;
@@ -262,42 +297,29 @@
       if (!state.stopped) state.raf = requestAnimationFrame(draw);
     }
 
-    var stream = null;
     try {
       stream = await ctx.audio.openFFT({ bins: BARS, fps: FPS, onData: onData });
     } catch (e) {
-      stats.error = e && e.message ? e.message : String(e);
-      renderDebug(true);
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      if (state.stopped) return;
+      failInit(e && e.message ? e.message : String(e));
+      return;
+    }
+
+    // 等待 openFFT 期间被禁用/卸载：cleanup 已执行，拿到流后立即关闭。
+    if (state.stopped) {
+      try { if (stream && stream.close) stream.close(); } catch (e) {}
       return;
     }
 
     if (!stream || stream.available === false) {
-      stats.error = (stream && stream.error) || '伴生助手不可用';
-      renderDebug(true);
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      failInit((stream && stream.error) || '伴生助手不可用');
       return;
     }
     if (stream.streamId != null) stats.streamId = stream.streamId;
 
-    var onResize = function () { fit(); };
+    onResize = function () { fit(); };
     window.addEventListener('resize', onResize);
     state.raf = requestAnimationFrame(draw);
     renderDebug(true);
-
-    function cleanup() {
-      if (state.stopped) return;
-      state.stopped = true;
-      if (state.raf) cancelAnimationFrame(state.raf);
-      state.raf = 0;
-      window.removeEventListener('resize', onResize);
-      document.removeEventListener('keydown', onDebugHotkey, true);
-      try { if (stream && stream.close) stream.close(); } catch (e) {}
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
-      if (debug) debug.box.style.display = 'none';
-    }
-
-    if (typeof ctx.onUnload === 'function') ctx.onUnload(cleanup);
-    if (typeof ctx.dispose === 'function') ctx.dispose(cleanup);
   });
 })();

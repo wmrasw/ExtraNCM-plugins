@@ -35,11 +35,11 @@ v2 `config.schema` 全控件示例。**此 1.2.0 版需要 ExtraNCM ≥ 1.1.18**
 
 ## 如何体验
 
-1. `npm run build:examples` → 在管理器「插件」页安装 `build/examples/schema-showcase-1.2.0.plugin`；
+1. 在本仓库根目录 `npm run build` → 在管理器「插件」页安装 `dist/examples/schema-showcase-1.2.0.plugin`；
 2. 「配置」→「Schema 表单示例」修改任意字段，观察「有未保存的更改」；
 3. 清空「显示文字」后点保存，可看到字段级错误阻挡；修改后切换侧栏会弹出「留在此页 / 放弃并离开 / 保存并离开」；
 4. 切换「显示补充说明」：关闭时「补充说明」不显示，打开后出现并可在徽标看到；
 5. 点「高级设置」展开默认折叠的 3 个字段；
 6. 保存后左下角徽标通过 `ctx.onConfigChange` 更新。
 
-> 这是教学示例，不会作为市场插件上架。官方 validation / dirty / 新控件文档见 [config.md](../../config.md) 与 [spec-v2.md](../../spec-v2.md)。
+> 这是教学示例，不会作为市场插件上架。官方 validation / dirty / 新控件文档见 [config.md](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/config.md) 与 [spec-v2.md](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/spec-v2.md)。

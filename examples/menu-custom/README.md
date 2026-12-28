@@ -18,11 +18,13 @@
 
 ## 安装
 
+在本仓库根目录：
+
 ~~~bash
-npm run build:examples
+npm run build
 ~~~
 
-然后管理器「插件」→「安装本地插件」→ `build/examples/menu-custom-1.0.0.plugin`。示例也会同步到 ExtraNCM-plugins 的 `examples/`。
+然后在管理器「插件」→「安装本地插件」→ 选择 `dist/examples/menu-custom-1.0.0.plugin`。
 
 ## 关键代码
 

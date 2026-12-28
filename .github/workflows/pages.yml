@@ -10,9 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+# Pages 每次只允许一个部署在跑；新 push 排队而不取消进行中的部署（PR 校验在 ci.yml，单独并发组）。
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -25,6 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run check
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -8,4 +8,4 @@
 - 加载后使用 `ctx.fs` 读写 `plugin-data/permission-demo/demo.txt`；
 - 左下角显示加载次数。
 
-安装：复制到 `%LOCALAPPDATA%\\ExtraNCM\\plugins_dev\\permission-demo\\`，或运行 `npm run build:examples` 后安装打包版。
+安装：复制到 `%LOCALAPPDATA%\\ExtraNCM\\plugins_dev\\permission-demo\\`，或在本仓库根目录运行 `npm run build`，然后安装 `dist/examples/permission-demo-1.0.0.plugin`。

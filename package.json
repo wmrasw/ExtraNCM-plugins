@@ -6,7 +6,7 @@
   "description": "Official ExtraNCM plugin source and Pages market index",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/build.mjs --check"
+    "check": "node scripts/build.mjs --check && node scripts/check-examples.mjs"
   },
   "devDependencies": {
     "fflate": "^0.8.2"

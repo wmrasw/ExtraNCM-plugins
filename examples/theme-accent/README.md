@@ -18,7 +18,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `manifest.json` | v2 manifest：`type:"theme"`、`slots:["theme"]`、5 项配置、`permissions: []` |
+| `manifest.json` | v2 manifest：`type:"theme"`、`slots:["theme"]`、5 项配置、`permissions: []`、`engines.extrancm >=1.0.0` |
 | `main.js` | 色板推导、完整 `--color*` 变量桥接、受控 CSS、`ctx.theme` 托管、热更新、归属/清理 |
 | `README.md` | 本说明 |
 
@@ -103,7 +103,7 @@ ctx.dispose → 取消 owner 订阅、移除根类、移除托管样式
 - 默认浅色主题与原生菜单的白色外观协调，不影响示例整体统一；
 - 若用户切到深色背景，原生右键菜单仍是浅色（Windows/客户端原生窗口行为）；
 - 社区主题（如 md3e-glass）通过补丁拦截 `winhelper.popupMenu` 并自绘菜单，属于 v1 DOM/内部通道做法，依赖客户端内部接口且需要自绘菜单动作分发，不适合作为 v2 主题示例的最小依赖；
-- v2 目前没有原生菜单/原生 chrome 的主题钩子，已记录到 [v2-gaps.md](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/v2-gaps.md)。
+- 1.1.32 起 v2 提供 **payload-only** 的 `ctx.menu`：可 add/hide/改图标/图标色/onClick（仍是原生/宿主菜单），但不能改背景/圆角/字体；若主题只是统一图标色可写 `ctx.menu.setIconColor(accent)`。完整 CSS 主题化/自绘菜单仍不提供（见 [v2-gaps.md](https://github.com/wmrasw/ExtraNCM/blob/master/docs/plugin/v2-gaps.md) 第 17 项残余）。
 
 ## 验证
 
@@ -111,7 +111,7 @@ ctx.dispose → 取消 owner 订阅、移除根类、移除托管样式
 - 热更新：`#0f766e` + 圆角 14 与 `#151922` 深色 + `#7c9cff` 均在不重载页面的情况下切换；深色下页面/播放栏/浮层一致；
 - 禁用/重新启用：`enabled=false` 后根类与托管样式消失，重新启用后恢复；
 - 单元测试：`test/theme-accent.test.mjs` 在 VM 中加载 `main.js`，覆盖 manifest 校验、变量桥接、旧版问题回归、对比度自动压暗、热更新、禁用/启用、owner 变更与清理；
-- 构建：`npm run build:examples` 生成 `build/examples/theme-accent-2.0.0.plugin`。
+- 构建：在本仓库根目录 `npm run build` 生成 `dist/examples/theme-accent-2.0.0.plugin`。
 
 ## 仍存在的边界
 
